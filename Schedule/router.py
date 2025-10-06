@@ -17,6 +17,7 @@ from .schema import (
 )
 
 from .agent import optimize_with_prompt, OptimizedSchedule
+from multi_agent_optimizer import MultiAgentScheduleOptimizer
 
 load_dotenv()
 
@@ -46,6 +47,23 @@ class ScheduleOptimizationRequest(BaseModel):
 class ScheduleOptimizationResponse(BaseModel):
     success: bool = Field(..., description="Whether optimization was successful")
     optimized_schedule: OptimizedSchedule = Field(..., description="The optimized schedule")
+    message: str = Field(..., description="Response message")
+
+class TeamScheduleOptimizationRequest(BaseModel):
+    student_data: Dict[str, Any] = Field(..., description="Comprehensive student data including psychometric info")
+    weekday_schedule: str = Field(..., description="Current weekday schedule")
+    weekend_schedule: str = Field(..., description="Current weekend schedule")
+
+class TeamScheduleOptimizationResponse(BaseModel):
+    success: bool = Field(..., description="Whether optimization was successful")
+    student_name: str = Field(..., description="Student name")
+    target_exam: str = Field(..., description="Target exam")
+    optimized_weekday_schedule: str = Field(..., description="Optimized weekday schedule")
+    optimized_weekend_schedule: str = Field(..., description="Optimized weekend schedule")
+    optimization_rationale: str = Field(..., description="Rationale for optimization")
+    topper_strategies_implemented: List[str] = Field(..., description="Strategies from toppers")
+    changes_made: List[str] = Field(..., description="Changes made")
+    personalization_notes: str = Field(..., description="Personalization notes")
     message: str = Field(..., description="Response message")
 
 def connect_to_mongo():
@@ -142,74 +160,36 @@ def upsert_calendar_document(
         upsert=True
     )
 
+
 @router.post(
-    "/optimize-schedule",
-    response_model=ScheduleOptimizationResponse,
+    "/optimize-schedule-team",
+    response_model=TeamScheduleOptimizationResponse,
     responses={
         400: {"model": ErrorResponse, "description": "Invalid input data"},
         500: {"model": ErrorResponse, "description": "Internal server error"}
     }
 )
-def optimize_schedule(request: ScheduleOptimizationRequest) -> ScheduleOptimizationResponse:
-    """
-    Optimize a student's schedule using AI agent based on psychometric insights and progress reports.
-    
-    Expected input_data format:
-    {
-        "user_id": "student_123",
-        "target_dates": ["2025-08-05", "2025-08-06"],
-        "current_schedule": {
-            "2025-08-05": [
-                {
-                    "time_slot": "09:00-10:00",
-                    "task": {
-                        "task_id": "task_001",
-                        "title": "Math Practice",
-                        "subject": "Mathematics",
-                        "priority": "high"
-                    }
-                }
-            ]
-        },
-        "psychometric_insights": {
-            "personality_type": "INTJ",
-            "learning_style": "visual",
-            "focus_duration": 45,
-            "peak_hours": ["09:00-11:00"],
-            "energy_level": "morning",
-            "stress_tolerance": "medium",
-            "break_frequency": 25
-        },
-        "progress_reports": [
-            {
-                "subject": "Mathematics",
-                "current_score": 75.0,
-                "target_score": 85.0,
-                "weak_areas": ["calculus"],
-                "strong_areas": ["algebra"],
-                "time_spent_last_week": 8,
-                "completion_rate": 70.0
-            }
-        ],
-        "available_tasks": [
-            {
-                "task_id": "task_002",
-                "title": "Physics Study",
-                "subject": "Physics",
-                "priority": "medium",
-                "difficulty": "medium",
-                "estimated_duration": 60
-            }
-        ]
-    }
-    """
+def optimize_schedule_with_team(request: TeamScheduleOptimizationRequest) -> TeamScheduleOptimizationResponse:
     try:
-        input_data_json = json.dumps(request.input_data)        
-        optimized_schedule = optimize_with_prompt(request.user_prompt, input_data_json)
-        return ScheduleOptimizationResponse(
+        optimizer = MultiAgentScheduleOptimizer()
+        
+        results = optimizer.optimize_schedule(
+            student_data=request.student_data,
+            weekday_schedule=request.weekday_schedule,
+            weekend_schedule=request.weekend_schedule
+        )
+        
+        return TeamScheduleOptimizationResponse(
             success=True,
-            optimized_schedule=optimized_schedule,
-            message="Schedule optimized successfully using AI agent"
+            student_name=results.get('student_name', 'Unknown'),
+            target_exam=results.get('target_exam', 'Unknown'),
+            optimized_weekday_schedule=results.get('optimized_weekday_schedule', 'Not provided'),
+            optimized_weekend_schedule=results.get('optimized_weekend_schedule', 'Not provided'),
+            optimization_rationale=results.get('optimization_rationale', 'Not provided'),
+            topper_strategies_implemented=results.get('topper_strategies_implemented', []),
+            changes_made=results.get('changes_made', []),
+            personalization_notes=results.get('personalization_notes', 'Not provided'),
+            message="Schedule optimized successfully using multi-agent team"
         )
         
     except ValueError as ve:
@@ -220,7 +200,7 @@ def optimize_schedule(request: ScheduleOptimizationRequest) -> ScheduleOptimizat
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error optimizing schedule: {str(e)}"
+            detail=f"Error optimizing schedule with team: {str(e)}"
         )
 
 @router.get("/health")
