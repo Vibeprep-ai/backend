@@ -1,0 +1,30 @@
+# Core Framework
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-dotenv
+
+# Database
+pymongo
+
+# Authentication & Security
+passlib[bcrypt]
+python-jose[cryptography]
+python-multipart
+bcrypt
+
+# Email
+fastapi-mail
+
+# AI/ML Libraries
+agno
+google-generativeai
+groq
+
+# HTTP Client
+httpx
+
+# Additional Utilities
+aiofiles
+jinja2

@@ -120,7 +120,7 @@ class QuestionMistakeTagger:
             
             Focus on PREDICTING probable mistakes based on question characteristics, not analyzing actual student responses.
             """,
-            output_schema=QuestionMistakeTagging
+            response_model=QuestionMistakeTagging
         )
         
         self.mistake_patterns = MISTAKE_PATTERNS
